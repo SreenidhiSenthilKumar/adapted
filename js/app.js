@@ -23,6 +23,7 @@
     upRight: SV('<path d="M7 17L17 7M9 7h8v8"/>', 2.4),
     search: SV('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>', 2.4),
     camera: SV('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', 2),
+    trash: SV('<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6"/>', 2),
   });
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const APP = $('#app');
@@ -67,6 +68,31 @@
     return p;
   }));
   const findPin = (cid) => allCommunity().find((p) => p.id === cid);
+  // take your shared pin for a find off the community globe (the find stays in your library)
+  function unpin(fromId) {
+    const pin = state.community.find((p) => p.fromId === fromId);
+    if (!pin) return;
+    state.community = state.community.filter((p) => p !== pin);
+    state.saved = state.saved.filter((c) => c !== pin.id);
+    delete state.pinNotes[pin.id];
+    if (ui.selComm === pin.id) ui.selComm = null;
+  }
+  // delete one of your finds, and its pin on the community globe if you shared it
+  function deleteFind(id) {
+    const i = state.library.findIndex((x) => x.id === id);
+    if (i >= 0) state.library.splice(i, 1);
+    unpin(id);
+    if (ui.selMine === id) ui.selMine = null;
+    save();
+  }
+  // destructive buttons ask twice: the first tap turns the button coral and asks again
+  function armed(el, ask) {
+    if (el.dataset.armed) return true;
+    el.dataset.armed = '1';
+    el.lastChild.textContent = ask;
+    el.classList.replace('night', 'coral');
+    return false;
+  }
   // function colour that reads on the dark base (plum → lavender)
   const accent = (fnKey) => (fnKey === 'thermal' ? '#F2D9FB' : FN[fnKey].color);
   // a card filled with the function colour (dark text, or lavender on plum)
@@ -605,11 +631,16 @@
           ${item ? `
             <button class="pill mint" data-act="share-community" data-id="${item.id}"><span class="ic">${item.shared === 'shared' ? I.check : I.upRight}</span>${item.shared === 'shared' ? 'Shared to community' : 'Share to community'}</button>
             <p class="fine">Shared finds are anonymous. If the same species is already in the community, yours stays private.</p>
-            <button class="pill pink" data-act="see-globe" data-id="${item.id}"><span class="ic">${I.globe}</span>See on globe</button>`
+            <button class="pill pink" data-act="see-globe" data-id="${item.id}"><span class="ic">${I.globe}</span>See on globe</button>
+            ${item.shared === 'shared' ? `<button class="pill night" data-act="unpin" data-id="${item.id}"><span class="ic">${I.close}</span>Remove my pin from the community</button>` : ''}
+            <button class="pill night" data-act="delete-find" data-id="${item.id}"><span class="ic">${I.trash}</span>Delete this find</button>`
           : `
             <button class="pill pink" data-act="see-pin" data-cid="${pin.id}"><span class="ic">${I.globe}</span>See on globe</button>
-            <button class="pill mint" data-act="scan"><span class="ic">${I.camera}</span>Scan one yourself</button>
-            <p class="fine">Community pins are anonymous. Only the first find of each species is pinned.</p>`}
+            ${pin.mine ? `<button class="pill mint" data-act="open-find" data-id="${pin.fromId}"><span class="ic">${I.upRight}</span>Open your find</button>
+            <button class="pill night" data-act="unpin" data-id="${pin.fromId}"><span class="ic">${I.close}</span>Remove my pin from the community</button>
+            <p class="fine">This is your pin. It shows on the community globe with no name attached.</p>`
+            : `<button class="pill mint" data-act="scan"><span class="ic">${I.camera}</span>Scan one yourself</button>
+            <p class="fine">Community pins are anonymous. Only the first find of each species is pinned.</p>`}`}
         </div>
       </div>`;
 
@@ -1137,12 +1168,29 @@
     'cam-flip': () => Cam.flip(),
     'kept-close': () => back('globe'),
     'kept-delete': (el) => {
-      const i = state.library.findIndex((x) => x.id === el.dataset.id);
-      if (i >= 0) state.library.splice(i, 1);
-      if (ui.selMine === el.dataset.id) ui.selMine = null;
-      save();
+      deleteFind(el.dataset.id);
       toast('Deleted');
       go('camera', {}, { replace: true });
+    },
+    'delete-find': (el) => {
+      if (!armed(el, 'Tap again to delete this find')) return;
+      const id = el.dataset.id;
+      deleteFind(id);
+      // drop any screens in the history that show this find or its pin
+      for (let i = stack.length - 1; i >= 0; i--) { const q = stack[i].params || {}; if (q.id === id || q.cid === 'u-' + id) stack.splice(i, 1); }
+      toast('Find deleted');
+      back('library');
+    },
+    unpin: (el) => {
+      if (!armed(el, 'Tap again to remove your pin')) return;
+      const it = findItem(el.dataset.id);
+      unpin(el.dataset.id);
+      if (it) it.shared = null;
+      save();
+      for (let i = stack.length - 1; i >= 0; i--) { const q = stack[i].params || {}; if (q.cid === 'u-' + el.dataset.id) stack.splice(i, 1); }
+      toast('Removed from the community');
+      if (current && current.params && current.params.cid) go('detail', { id: el.dataset.id }, { replace: true });
+      else rerenderDetail();
     },
     'share-native': (el) => { const s = sp(el.dataset.sp); nativeShare(`${s.name}: ${s.title}`, `${s.short} Found with ADAPTED.`); },
     // works for your finds (data-id) and community pins (data-cid), on cards and on the find page
@@ -1176,7 +1224,7 @@
     'see-pin': (el) => go('globe', { mode: 'community', focusPin: el.dataset.cid }, { reset: true }),
     'sheet-close': closeSheet,
     'reset-data': (el) => {
-      if (!el.dataset.armed) { el.dataset.armed = '1'; el.lastChild.textContent = 'Tap again to erase your finds'; el.classList.replace('night', 'coral'); return; }
+      if (!armed(el, 'Tap again to erase your finds')) return;
       localStorage.removeItem(KEY);
       state = freshState();
       ui.selMine = null; ui.selComm = null;

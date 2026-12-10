@@ -137,6 +137,7 @@ h1, h2, h3, b { font-weight: 500; }
 .pill.mint { color: var(--night); } .pill.mint .ic { color: var(--mint); }
 .pill.pink { color: var(--night); } .pill.pink .ic { color: var(--pink); }
 .pill.night { color: var(--paper); } .pill.night .ic { background: var(--paper); color: var(--night); }
+.pill.coral { color: var(--night); } .pill.coral .ic { color: var(--coral); }
 .pill.plain { justify-content: center; padding: 0 20px; }
 
 /* small button inside sections */
