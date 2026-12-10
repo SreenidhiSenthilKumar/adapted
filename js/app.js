@@ -526,6 +526,7 @@
         <div class="grp">
           <button class="cbtn cyan ${marked(o) ? 'on' : ''}" data-act="bookmark" data-${isPin(o) ? 'cid' : 'id'}="${o.id}" aria-label="Bookmark" aria-pressed="${marked(o)}">${I.bookmark}</button>
           <button class="cbtn pink" data-act="share-native" data-sp="${o.species}" aria-label="Share">${I.share}</button>
+          ${!isPin(o) && closeAct === 'back' ? `<button class="cbtn lav" data-act="ask-delete" data-id="${o.id}" aria-label="Delete this find">${I.trash}</button>` : ''}
         </div>
       </div>`;
   }
@@ -1180,6 +1181,20 @@
       for (let i = stack.length - 1; i >= 0; i--) { const q = stack[i].params || {}; if (q.id === id || q.cid === 'u-' + id) stack.splice(i, 1); }
       toast('Find deleted');
       back('library');
+    },
+    // the bin at the top of your find: ask in a sheet, then delete
+    'ask-delete': (el) => {
+      const it = findItem(el.dataset.id);
+      if (!it) return;
+      const shared = it.shared === 'shared';
+      openSheet(`
+        ${sheetHead('Delete this find')}
+        <div class="share-art"><figure>${photoHTML(it)}<figcaption>${esc(sp(it.species).name)}</figcaption></figure></div>
+        <p class="lead">This removes it from your library and your globe${shared ? ', and takes its pin off the community globe' : ''}. You can’t undo this.</p>
+        <div class="sheet-acts">
+          <button class="pill coral" data-act="delete-find" data-id="${it.id}" data-armed="1"><span class="ic">${I.trash}</span>Delete this find</button>
+          <button class="pill night plain" data-act="sheet-close">Cancel</button>
+        </div>`, { tall: true });
     },
     unpin: (el) => {
       if (!armed(el, 'Tap again to remove your pin')) return;
