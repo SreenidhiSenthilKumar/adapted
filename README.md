@@ -11,7 +11,7 @@ keep it in your library, and share it anonymously to a community globe.
 - **On a phone:** host the folder anywhere with https (e.g. GitHub Pages or Netlify drop) and open it in Safari/Chrome.
   "Add to Home Screen" makes it full-screen.
 
-On a laptop the app shows inside a phone frame; on a phone it fills the screen.
+On a laptop or desktop the app shows inside a phone frame. On phones and tablets it fills the screen in either orientation: small phones get 16px card names and a scrolling globe page, and tablets get more library columns with find pages and sheets kept to a readable width.
 
 ## Screens
 
